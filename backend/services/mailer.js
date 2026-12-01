@@ -193,3 +193,56 @@ export async function sendNewMessageEmail({ user, project, sender }) {
       </p>`),
   });
 }
+// Alerte envoyée aux administrateurs (nouvelle demande à traiter)
+export async function sendAdminAlertEmail({ user, titre, message }) {
+  const link = `${process.env.CLIENT_URL || "http://localhost:5173"}/admin/users`;
+  await deliver({
+    to: user.email,
+    subject: `Eduteam : ${titre}`,
+    text: `Bonjour ${user.nom},\n\n${message}\n\nOuvrir la gestion des utilisateurs : ${link}\n\nL'équipe Eduteam`,
+    html: box(`
+      <h2 style="margin:0 0 12px">${escapeHtml(titre)}</h2>
+      <p>${escapeHtml(message)}</p>
+      <p style="margin:24px 0">
+        <a href="${link}" style="background:#1B1464;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:bold">Traiter la demande</a>
+      </p>`),
+  });
+}
+
+// Réponse de l'admin à une demande de rôle d'encadrant
+export async function sendSupervisorDecisionEmail({ user, accepted }) {
+  const link = `${process.env.CLIENT_URL || "http://localhost:5173"}/login`;
+  const texte = accepted
+    ? "Votre demande a été acceptée : vous êtes maintenant encadrant sur Eduteam."
+    : "Votre demande de rôle d'encadrant a été refusée par l'administrateur.";
+  await deliver({
+    to: user.email,
+    subject: accepted ? "Votre demande d'encadrant est acceptée" : "Votre demande d'encadrant est refusée",
+    text: `Bonjour ${user.nom},\n\n${texte}\n\nConnexion : ${link}\n\nCe message est automatique, merci de ne pas y répondre.\n\nL'équipe Eduteam`,
+    html: box(`
+      <h2 style="margin:0 0 12px">Bonjour ${escapeHtml(user.nom)},</h2>
+      <p>${escapeHtml(texte)}</p>
+      <p style="margin:24px 0">
+        <a href="${link}" style="background:#1B1464;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:bold">Se connecter</a>
+      </p>
+      <p style="color:#94a3b8;font-size:12px">Ce message est automatique, merci de ne pas y répondre.</p>`),
+  });
+}
+
+// Mot de passe temporaire généré par l'administrateur
+export async function sendTempPasswordEmail({ user, tempPassword }) {
+  const link = `${process.env.CLIENT_URL || "http://localhost:5173"}/login`;
+  await deliver({
+    to: user.email,
+    subject: "Votre mot de passe Eduteam a été réinitialisé",
+    text: `Bonjour ${user.nom},\n\nL'administrateur a réinitialisé votre mot de passe.\n\nMot de passe temporaire : ${tempPassword}\n\nConnectez-vous avec ce mot de passe : il vous sera demandé d'en choisir un nouveau.\n\n${link}\n\nL'équipe Eduteam`,
+    html: box(`
+      <h2 style="margin:0 0 12px">Bonjour ${escapeHtml(user.nom)},</h2>
+      <p>L'administrateur a réinitialisé votre mot de passe.</p>
+      <p style="background:#fff;border-radius:12px;padding:12px 16px;font-family:monospace;font-size:18px;letter-spacing:1px">${escapeHtml(tempPassword)}</p>
+      <p style="color:#475569">Connectez-vous avec ce mot de passe temporaire : il vous sera demandé d'en choisir un nouveau.</p>
+      <p style="margin:24px 0">
+        <a href="${link}" style="background:#1B1464;color:#fff;padding:12px 20px;border-radius:12px;text-decoration:none;font-weight:bold">Se connecter</a>
+      </p>`),
+  });
+}

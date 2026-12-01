@@ -85,7 +85,9 @@ export default function Login() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const result = await dispatch(login(form));
-    if (login.fulfilled.match(result)) navigate("/projects");
+    if (login.fulfilled.match(result)) {
+      navigate(result.payload.user.role === "admin" ? "/admin" : "/projects");
+    };
   };
 
   return (
@@ -198,9 +200,14 @@ export default function Login() {
                 onClick={() => setShowPassword((s) => !s)}
                 className="absolute right-3 top-1/2 -translate-y-1/2 rounded-md px-2 py-1 text-sm font-medium text-[#5B3FE0] hover:bg-[#5B3FE0]/10 focus-visible:outline-2 focus-visible:outline-[#5B3FE0]"
               >
-                {showPassword ? "Masquer" : "Afficher"}
+                                {showPassword ? "Masquer" : "Afficher"}
               </button>
             </div>
+            <p className="mt-2 text-right text-sm">
+              <Link to="/forgot-password" className="font-semibold text-[#5B3FE0] underline-offset-4 hover:underline">
+                Mot de passe oublié ?
+              </Link>
+            </p>
           </div>
 
           <div>
