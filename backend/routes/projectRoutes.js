@@ -2,6 +2,7 @@ import { Router } from "express";
 import {
   createProject,
   getMyProjects,
+  joinAsSupervisor,
   getProject,
   updateProject,
   deleteProject,
@@ -18,6 +19,7 @@ router.use(protect);
 
 router.post("/", createProject);
 router.get("/", getMyProjects);
+router.post("/:projectId/supervise", joinAsSupervisor);
 
 router.get("/:projectId", projectRole(), getProject);
 router.put("/:projectId", projectRole("chef"), updateProject);
