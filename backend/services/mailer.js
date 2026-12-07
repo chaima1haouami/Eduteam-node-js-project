@@ -24,14 +24,22 @@ const button = (link, label) => `
 const AUTO = `<p style="color:#94a3b8;font-size:12px">Ce message est automatique, merci de ne pas y répondre.</p>`;
 
 async function deliver(message) {
+  console.log("Envoi email à", message.to, "-", message.subject);
+
   if (!resend) {
     console.warn("RESEND_API_KEY manquante : email non envoyé ->", message.subject);
     return;
   }
-  const { error } = await resend.emails.send({ from: FROM(), ...message });
-  if (error) {
-    // On log sans casser la requête (connexion, création de tâche...)
-    console.error("Erreur Resend :", error.message);
+
+  try {
+    const { data, error } = await resend.emails.send({ from: FROM(), ...message });
+    if (error) {
+      console.error("Erreur Resend :", error.statusCode ?? "", error.name ?? "", error.message);
+      return;
+    }
+    console.log("Email accepté par Resend, id :", data?.id);
+  } catch (err) {
+    console.error("Échec réseau Resend :", err.message);
   }
 }
 
