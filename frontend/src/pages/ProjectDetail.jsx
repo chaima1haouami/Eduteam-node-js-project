@@ -391,7 +391,7 @@ export default function ProjectDetail() {
         {tab === "encadrement" && (
           <SupervisorComments
             projectId={projectId}
-            canComment={monRole === "encadrant" || me?.role === "admin"}
+           canComment={me?.role === "encadrant" || monRole === "encadrant"}
             myId={myId}
           />
         )}

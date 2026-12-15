@@ -7,6 +7,7 @@ import Project from "../models/Project.js";
 import ProjectMember from "../models/ProjectMember.js";
 import ProjectFile from "../models/ProjectFile.js";
 import User from "../models/User.js";
+import Comment from "../models/Comment.js";
 import { Task } from "../models/Task.js";
 import { sendProjectInviteEmail } from "../services/mailer.js";
 
@@ -141,6 +142,7 @@ export const deleteProject = async (req, res) => {
     Task.deleteMany({ project: projectId }),
     ProjectMember.deleteMany({ project: projectId }),
     ProjectFile.deleteMany({ project: projectId }),
+    Comment.deleteMany({ project: projectId }),
   ]);
 
   await project.deleteOne();
