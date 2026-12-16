@@ -38,6 +38,8 @@ app.use("/api/projects/:projectId/messages", messageRoutes);
 app.use("/api/projects/:projectId/comments", commentRoutes);
 app.use("/api/projects/:projectId/assistant", assistantRoutes);
 
+app.use("/api/risk", require("./routes/riskRoutes"));
+
 const PORT = process.env.PORT || 5000;
 connectDB().then(async () => {
   await seedAdmin(); // crée le compte admin du .env s'il n'existe pas

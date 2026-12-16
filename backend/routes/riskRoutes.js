@@ -1,0 +1,108 @@
+const express = require("express");
+
+// À ADAPTER : chemins vers tes modèles Mongoose
+const Project = require("../models/Project");
+const Task = require("../models/Task");
+
+const router = express.Router();
+
+const ML_API_URL = process.env.ML_API_URL || "http://127.0.0.1:8000";
+const DAY_MS = 24 * 60 * 60 * 1000;
+
+const clamp = (x, min, max) => Math.min(Math.max(x, min), max);
+const round3 = (x) => Math.round(x * 1000) / 1000;
+
+/**
+ * Calcule les 8 variables attendues par le modèle.
+ *
+ * CHAMPS SUPPOSÉS (à adapter à tes schémas) :
+ *   Project : startDate, endDate, members (tableau)
+ *   Task    : status ("done" quand terminée), dueDate, comments (tableau)
+ */
+function computeFeatures(project, tasks) {
+  const now = Date.now();
+
+  const nbTaches = tasks.length;
+  const terminees = tasks.filter((t) => t.status === "done").length;
+  const enRetard = tasks.filter(
+    (t) => t.status !== "done" && t.dueDate && new Date(t.dueDate).getTime() < now
+  ).length;
+
+  const start = new Date(project.startDate).getTime();
+  const end = new Date(project.endDate).getTime();
+  const duree = Math.max(end - start, DAY_MS);
+
+  const nbMembres = project.members ? project.members.length : 0;
+  const nbCommentaires = tasks.reduce(
+    (sum, t) => sum + (t.comments ? t.comments.length : 0),
+    0
+  );
+
+  return {
+    nb_taches: nbTaches,
+    pct_terminees: round3(nbTaches ? terminees / nbTaches : 0),
+    nb_en_retard: enRetard,
+    jours_restants: Math.max(0, Math.ceil((end - now) / DAY_MS)),
+    pct_temps_ecoule: round3(clamp((now - start) / duree, 0, 1)),
+    nb_membres: nbMembres,
+    taches_par_membre: round3(nbTaches / Math.max(nbMembres, 1)),
+    nb_commentaires: nbCommentaires,
+  };
+}
+
+// GET /api/risk/:projectId   (monte le routeur avec app.use("/api/risk", router))
+router.get("/:projectId", async (req, res) => {
+  try {
+    const project = await Project.findById(req.params.projectId);
+    if (!project) {
+      return res.status(404).json({ message: "Projet introuvable" });
+    }
+
+    const tasks = await Task.find({ project: project._id });
+    if (tasks.length === 0) {
+      return res.json({
+        disponible: false,
+        raison: "Aucune tâche : impossible d'évaluer le risque.",
+      });
+    }
+
+    const features = computeFeatures(project, tasks);
+
+    const controller = new AbortController();
+    const timer = setTimeout(() => controller.abort(), 5000);
+
+    let mlResponse;
+    try {
+      mlResponse = await fetch(`${ML_API_URL}/predict`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(features),
+        signal: controller.signal,
+      });
+    } finally {
+      clearTimeout(timer);
+    }
+
+    if (!mlResponse.ok) {
+      const detail = await mlResponse.text();
+      console.error("Erreur API ML :", mlResponse.status, detail);
+      return res.status(502).json({ message: "Le service de prédiction a renvoyé une erreur" });
+    }
+
+    const prediction = await mlResponse.json();
+
+    return res.json({
+      disponible: true,
+      en_retard: prediction.en_retard,
+      probabilite_retard: prediction.probabilite_retard,
+      seuil: prediction.seuil,
+      indicateurs: features,
+    });
+  } catch (err) {
+    console.error("Erreur risque :", err);
+    // Service ML éteint ou trop lent
+    return res.status(503).json({ message: "Service de prédiction indisponible" });
+  }
+});
+
+module.exports = router;
