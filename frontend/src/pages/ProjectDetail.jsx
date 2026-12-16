@@ -10,6 +10,7 @@ import ProjectFiles from "./ProjectFiles";
 import ProjectChat from "../components/ProjectChat";
 import SupervisorComments from "../components/SupervisorComments";
 import AiAssistant from "../components/AiAssistant";
+import RiskCard from "../components/RiskCard";
 
 const roleLabel = { chef: "Chef de projet", membre: "Membre", encadrant: "Encadrant" };
 const AVATAR_COLORS = ["#FFD23F", "#7DD3FC", "#F9A8D4", "#86EFAC", "#C4B5FD"];
@@ -24,6 +25,7 @@ const TABS = [
   { id: "fichiers", label: "Fichiers", icon: "files" },
   { id: "encadrement", label: "Encadrement", icon: "cap" },
   { id: "assistant", label: "Assistant IA", icon: "sparkles" },
+  { id: "risque", label: "Risque de retard", icon: "sparkles" }, // réservé chef + encadrant
   { id: "equipe", label: "Équipe", icon: "users" },
 ];
 
@@ -182,7 +184,6 @@ export default function ProjectDetail() {
   const [message, setMessage] = useState(null); // { type: "ok" | "err", text }
 
   const requested = searchParams.get("tab");
-  const tab = TABS.some((t) => t.id === requested) ? requested : "apercu";
   const goTab = (id) => setSearchParams({ tab: id }, { replace: true });
 
   const { data, isLoading, error } = useQuery({
@@ -258,6 +259,11 @@ export default function ProjectDetail() {
   const isChef = monRole === "chef";
   const actif = project.statut === "actif";
   const myId = me?._id || me?.id;
+
+  // Partie Machine Learning : visible uniquement par le chef de projet et l'encadrant
+  const canSeeRisk = isChef || monRole === "encadrant" || me?.role === "encadrant";
+  const visibleTabs = TABS.filter((t) => t.id !== "risque" || canSeeRisk);
+  const tab = visibleTabs.some((t) => t.id === requested) ? requested : "apercu";
 
   // Échéance du projet
   let deadline = null;
@@ -344,7 +350,7 @@ export default function ProjectDetail() {
       {/* Navigation du projet */}
       <nav aria-label="Sections du projet" className="overflow-x-auto rounded-2xl bg-white p-1.5 shadow-sm ring-1 ring-slate-200/70">
         <div role="tablist" className="flex min-w-max gap-1">
-          {TABS.map((t) => {
+          {visibleTabs.map((t) => {
             const active = tab === t.id;
             const count = badge(t.id);
             return (
@@ -391,12 +397,14 @@ export default function ProjectDetail() {
         {tab === "encadrement" && (
           <SupervisorComments
             projectId={projectId}
-           canComment={me?.role === "encadrant" || monRole === "encadrant"}
+            canComment={monRole === "encadrant" || me?.role === "encadrant"}
             myId={myId}
           />
         )}
 
         {tab === "assistant" && <AiAssistant projectId={projectId} />}
+
+        {tab === "risque" && canSeeRisk && <RiskCard projectId={projectId} />}
 
         {tab === "equipe" && (
           <section className={CARD}>
