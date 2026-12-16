@@ -62,8 +62,16 @@ router.get("/:projectId", async (req, res) => {
     // Contrôle d'accès : chef de projet ou encadrant uniquement
     const userId = req.user?._id || req.user?.id;
     const member = await Member.findOne({ project: project._id, user: userId });
+
+    const norm = (v) => String(v || "").toLowerCase();
+    const roleMembre = norm(member?.role);
+    const roleUser = norm(req.user?.role);
+    console.log("DEBUG risque :", { userId, roleUser, roleMembre });
+
     const allowed =
-      member?.role === "chef" || member?.role === "encadrant" || req.user?.role === "encadrant";
+      roleMembre.includes("chef") ||
+      roleMembre.includes("encadrant") ||
+      roleUser.includes("encadrant");
     if (!allowed) {
       return res
         .status(403)
