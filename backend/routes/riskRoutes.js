@@ -5,6 +5,7 @@ import * as ProjectModule from "../models/Project.js";
 import * as TaskModule from "../models/Task.js";
 import * as MemberModule from "../models/ProjectMember.js";
 import * as CommentModule from "../models/Comment.js";
+import { protect } from "../middleware/auth.js";
 
 const Project = ProjectModule.default || ProjectModule.Project;
 const Task = TaskModule.default || TaskModule.Task;
@@ -51,8 +52,7 @@ function computeFeatures(project, tasks, nbMembres, nbCommentaires) {
 }
 
 // GET /api/risk/:projectId
-// Montage : app.use("/api/risk", authMiddleware, riskRoutes);
-router.get("/:projectId", async (req, res) => {
+router.get("/:projectId", protect, async (req, res) => {
   try {
     const project = await Project.findById(req.params.projectId);
     if (!project) {
