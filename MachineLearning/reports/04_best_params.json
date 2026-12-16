@@ -1,0 +1,9 @@
+{
+  "modèle": "Gradient Boosting",
+  "params": {
+    "clf__learning_rate": 0.05,
+    "clf__max_depth": 3,
+    "clf__n_estimators": 200
+  },
+  "f1_cv": 0.947
+}

@@ -1,0 +1,4 @@
+modèle,accuracy,accuracy_std,precision,precision_std,recall,recall_std,f1,f1_std,roc_auc,roc_auc_std
+Gradient Boosting,0.928,0.01,0.944,0.02,0.945,0.022,0.944,0.008,0.981,0.009
+Régression logistique,0.928,0.017,0.97,0.009,0.917,0.033,0.942,0.015,0.984,0.004
+Random Forest,0.922,0.015,0.939,0.018,0.94,0.026,0.939,0.012,0.981,0.004
