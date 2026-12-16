@@ -1,0 +1,89 @@
+
+=== Dimensions (lignes, colonnes) ===
+(1510, 9)
+
+=== Types des colonnes ===
+nb_taches              int64
+pct_terminees        float64
+nb_en_retard           int64
+jours_restants         int64
+pct_temps_ecoule     float64
+nb_membres             int64
+taches_par_membre    float64
+nb_commentaires      float64
+en_retard              int64
+dtype: object
+
+=== Aperçu (5 premières lignes) ===
+   nb_taches  pct_terminees  nb_en_retard  jours_restants  pct_temps_ecoule  nb_membres  taches_par_membre  nb_commentaires  en_retard
+0         19         0.6842             1              10            0.5705           7             2.7143              7.0          0
+1         27         0.3333            14              -8            1.0000           3             9.0000              6.0          1
+2         20         0.1000             5              17            0.2463           5             4.0000              4.0          1
+3         32         0.0000             0              27            0.0096           7             4.5714              NaN          0
+4         24         0.8750             2               4            0.8251           7             3.4286              4.0          0
+
+=== Statistiques descriptives ===
+                    count    mean     std     min     25%     50%     75%    max
+nb_taches          1510.0  21.822  11.009   3.000  12.000  22.000  32.000   40.0
+pct_terminees      1510.0   0.419   0.314   0.000   0.154   0.364   0.667    1.0
+nb_en_retard       1510.0   4.179   4.338   0.000   1.000   3.000   6.000   28.0
+jours_restants     1510.0  23.826  29.836 -32.000   1.000  18.000  42.000  117.0
+pct_temps_ecoule   1510.0   0.608   0.337   0.000   0.309   0.656   0.970    1.0
+nb_membres         1510.0   4.950   1.995   2.000   3.000   5.000   7.000    8.0
+taches_par_membre  1510.0   5.357   3.938   0.375   2.500   4.500   6.800   20.0
+nb_commentaires    1478.0   5.474   2.681   0.000   4.000   5.000   7.000   16.0
+en_retard          1510.0   0.640   0.480   0.000   0.000   1.000   1.000    1.0
+
+=== Valeurs manquantes par colonne ===
+nb_taches             0
+pct_terminees         0
+nb_en_retard          0
+jours_restants        0
+pct_temps_ecoule      0
+nb_membres            0
+taches_par_membre     0
+nb_commentaires      32
+en_retard             0
+dtype: int64
+
+=== Nombre de doublons ===
+10
+
+=== Répartition de la cible (%) ===
+en_retard
+1    64.0
+0    36.0
+Name: proportion, dtype: float64
+
+=== Moyenne des variables selon la cible ===
+en_retard               0       1
+nb_taches          20.671  22.470
+pct_terminees       0.491   0.379
+nb_en_retard        1.360   5.766
+jours_restants     34.665  17.722
+pct_temps_ecoule    0.470   0.687
+nb_membres          5.042   4.898
+taches_par_membre   4.636   5.764
+nb_commentaires     4.837   5.835
+
+=== Corrélation avec la cible ===
+jours_restants      -0.273
+pct_terminees       -0.171
+nb_membres          -0.035
+nb_taches            0.078
+taches_par_membre    0.138
+nb_commentaires      0.179
+pct_temps_ecoule     0.309
+nb_en_retard         0.488
+Name: en_retard, dtype: float64
+
+=== Valeurs aberrantes (règle IQR) ===
+nb_taches             0
+pct_terminees         0
+nb_en_retard         75
+jours_restants       12
+pct_temps_ecoule      0
+nb_membres            0
+taches_par_membre    69
+nb_commentaires      32
+dtype: int64
