@@ -1,10 +1,15 @@
 import express from "express";
 
-// À ADAPTER : chemins et noms de vos modèles Mongoose
-import Project from "../models/Project.js";
-import Task from "../models/Task.js";
-import Member from "../models/ProjectMember.js"; // membres du projet (champs : project, user, role)
-import Comment from "../models/SupervisorComment.js"; // commentaires d'encadrement (champ : project)
+// Imports compatibles avec un export par défaut ou un export nommé
+import * as ProjectModule from "../models/Project.js";
+import * as TaskModule from "../models/Task.js";
+import * as MemberModule from "../models/ProjectMember.js";
+import * as CommentModule from "../models/Comment.js";
+
+const Project = ProjectModule.default || ProjectModule.Project;
+const Task = TaskModule.default || TaskModule.Task;
+const Member = MemberModule.default || MemberModule.ProjectMember;
+const Comment = CommentModule.default || CommentModule.Comment;
 
 const router = express.Router();
 
