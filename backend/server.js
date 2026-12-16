@@ -16,6 +16,7 @@ import commentRoutes from "./routes/commentRoutes.js";
 import assistantRoutes from "./routes/assistantRoutes.js";
 import adminRoutes from "./routes/adminRoutes.js";
 import { initSocket } from "./socket.js";
+import riskRoutes from "./routes/riskRoutes.js";
 
 const app = express();
 
@@ -38,7 +39,8 @@ app.use("/api/projects/:projectId/messages", messageRoutes);
 app.use("/api/projects/:projectId/comments", commentRoutes);
 app.use("/api/projects/:projectId/assistant", assistantRoutes);
 
-app.use("/api/risk", require("./routes/riskRoutes"));
+
+app.use("/api/risk", riskRoutes);
 
 const PORT = process.env.PORT || 5000;
 connectDB().then(async () => {

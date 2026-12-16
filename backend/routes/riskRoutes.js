@@ -1,8 +1,10 @@
-const express = require("express");
+import express from "express";
 
-// À ADAPTER : chemins vers tes modèles Mongoose
-const Project = require("../models/Project");
-const Task = require("../models/Task");
+// À ADAPTER : chemins et noms de vos modèles Mongoose
+import Project from "../models/Project.js";
+import Task from "../models/Task.js";
+import Member from "../models/ProjectMember.js"; // membres du projet (champs : project, user, role)
+import Comment from "../models/SupervisorComment.js"; // commentaires d'encadrement (champ : project)
 
 const router = express.Router();
 
@@ -13,13 +15,12 @@ const clamp = (x, min, max) => Math.min(Math.max(x, min), max);
 const round3 = (x) => Math.round(x * 1000) / 1000;
 
 /**
- * Calcule les 8 variables attendues par le modèle.
- *
- * CHAMPS SUPPOSÉS (à adapter à tes schémas) :
- *   Project : startDate, endDate, members (tableau)
- *   Task    : status ("done" quand terminée), dueDate, comments (tableau)
+ * Calcule les 8 variables attendues par le modèle (même ordre que FEATURES dans pipeline.py).
+ * Champs utilisés (à adapter si besoin) :
+ *   Project : dateDebut, dateFin
+ *   Task    : status ("done" quand terminée), dueDate
  */
-function computeFeatures(project, tasks) {
+function computeFeatures(project, tasks, nbMembres, nbCommentaires) {
   const now = Date.now();
 
   const nbTaches = tasks.length;
@@ -28,15 +29,9 @@ function computeFeatures(project, tasks) {
     (t) => t.status !== "done" && t.dueDate && new Date(t.dueDate).getTime() < now
   ).length;
 
-  const start = new Date(project.startDate).getTime();
-  const end = new Date(project.endDate).getTime();
+  const start = new Date(project.dateDebut).getTime();
+  const end = new Date(project.dateFin).getTime();
   const duree = Math.max(end - start, DAY_MS);
-
-  const nbMembres = project.members ? project.members.length : 0;
-  const nbCommentaires = tasks.reduce(
-    (sum, t) => sum + (t.comments ? t.comments.length : 0),
-    0
-  );
 
   return {
     nb_taches: nbTaches,
@@ -50,7 +45,8 @@ function computeFeatures(project, tasks) {
   };
 }
 
-// GET /api/risk/:projectId   (monte le routeur avec app.use("/api/risk", router))
+// GET /api/risk/:projectId
+// Montage : app.use("/api/risk", authMiddleware, riskRoutes);
 router.get("/:projectId", async (req, res) => {
   try {
     const project = await Project.findById(req.params.projectId);
@@ -58,7 +54,30 @@ router.get("/:projectId", async (req, res) => {
       return res.status(404).json({ message: "Projet introuvable" });
     }
 
-    const tasks = await Task.find({ project: project._id });
+    // Contrôle d'accès : chef de projet ou encadrant uniquement
+    const userId = req.user?._id || req.user?.id;
+    const member = await Member.findOne({ project: project._id, user: userId });
+    const allowed =
+      member?.role === "chef" || member?.role === "encadrant" || req.user?.role === "encadrant";
+    if (!allowed) {
+      return res
+        .status(403)
+        .json({ message: "Accès réservé au chef de projet et à l'encadrant" });
+    }
+
+    if (!project.dateDebut || !project.dateFin) {
+      return res.json({
+        disponible: false,
+        raison: "Renseignez les dates du projet pour estimer le risque.",
+      });
+    }
+
+    const [tasks, nbMembres, nbCommentaires] = await Promise.all([
+      Task.find({ project: project._id }),
+      Member.countDocuments({ project: project._id }),
+      Comment.countDocuments({ project: project._id }),
+    ]);
+
     if (tasks.length === 0) {
       return res.json({
         disponible: false,
@@ -66,8 +85,9 @@ router.get("/:projectId", async (req, res) => {
       });
     }
 
-    const features = computeFeatures(project, tasks);
+    const features = computeFeatures(project, tasks, nbMembres, nbCommentaires);
 
+    // Appel de FastAPI avec un délai maximum de 5 s
     const controller = new AbortController();
     const timer = setTimeout(() => controller.abort(), 5000);
 
@@ -86,7 +106,9 @@ router.get("/:projectId", async (req, res) => {
     if (!mlResponse.ok) {
       const detail = await mlResponse.text();
       console.error("Erreur API ML :", mlResponse.status, detail);
-      return res.status(502).json({ message: "Le service de prédiction a renvoyé une erreur" });
+      return res
+        .status(502)
+        .json({ message: "Le service de prédiction a renvoyé une erreur" });
     }
 
     const prediction = await mlResponse.json();
@@ -100,9 +122,9 @@ router.get("/:projectId", async (req, res) => {
     });
   } catch (err) {
     console.error("Erreur risque :", err);
-    // Service ML éteint ou trop lent
+    // Service ML éteint, trop lent, ou identifiant de projet invalide
     return res.status(503).json({ message: "Service de prédiction indisponible" });
   }
 });
 
-module.exports = router;
+export default router;
