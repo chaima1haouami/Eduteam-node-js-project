@@ -3,6 +3,7 @@ import jwt from "jsonwebtoken";
 import mongoose from "mongoose";
 import Message from "./models/Message.js";
 import ProjectMember from "./models/ProjectMember.js";
+import User from "./models/User.js";
 import { notifyMessageByEmail } from "./services/messageNotify.js";
 
 export const room = (projectId) => `project:${projectId}`;
@@ -13,11 +14,14 @@ export function initSocket(httpServer) {
   });
 
   // Authentification par JWT (même token que l'API REST)
-  io.use((socket, next) => {
+  io.use(async (socket, next) => {
     try {
       const token = socket.handshake.auth?.token;
       if (!token) return next(new Error("Non authentifié"));
-      socket.user = jwt.verify(token, process.env.JWT_SECRET); // { id, role }
+      const payload = jwt.verify(token, process.env.JWT_SECRET); // { id, role }
+      const user = await User.findById(payload.id).select("role actif");
+      if (!user || user.actif === false) return next(new Error("Compte désactivé"));
+      socket.user = { id: payload.id, role: user.role };
       next();
     } catch {
       next(new Error("Token invalide ou expiré"));

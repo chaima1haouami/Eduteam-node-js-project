@@ -11,4 +11,19 @@ api.interceptors.request.use((config) => {
   return config;
 });
 
+// Mot de passe temporaire (réinitialisé par l'admin) : on renvoie l'utilisateur
+// vers son profil pour qu'il choisisse un nouveau mot de passe
+api.interceptors.response.use(
+  (res) => res,
+  (err) => {
+    if (
+      err.response?.data?.code === "MUST_CHANGE_PASSWORD" &&
+      window.location.pathname !== "/profile"
+    ) {
+      window.location.assign("/profile");
+    }
+    return Promise.reject(err);
+  }
+);
+
 export default api;

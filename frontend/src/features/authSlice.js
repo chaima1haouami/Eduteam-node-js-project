@@ -27,6 +27,20 @@ export const register = createAsyncThunk(
   }
 );
 
+// Relit le profil depuis le serveur : rôle à jour (ex. demande d'encadrant acceptée),
+// compte désactivé, mot de passe temporaire...
+export const refreshMe = createAsyncThunk(
+  "auth/refreshMe",
+  async (_, { rejectWithValue }) => {
+    try {
+      const { data } = await api.get("/auth/me");
+      return data.user;
+    } catch (err) {
+      return rejectWithValue(err.response?.status || 0);
+    }
+  }
+);
+
 const saveSession = (state, { payload }) => {
   state.loading = false;
   state.error = null;
@@ -34,6 +48,13 @@ const saveSession = (state, { payload }) => {
   state.user = payload.user;
   localStorage.setItem("token", payload.token);
   localStorage.setItem("user", JSON.stringify(payload.user));
+};
+
+const clearSession = (state) => {
+  state.user = null;
+  state.token = null;
+  localStorage.removeItem("token");
+  localStorage.removeItem("user");
 };
 
 const authSlice = createSlice({
@@ -46,13 +67,15 @@ const authSlice = createSlice({
   },
   reducers: {
     logout(state) {
-      state.user = null;
-      state.token = null;
-      localStorage.removeItem("token");
-      localStorage.removeItem("user");
+      clearSession(state);
     },
     clearError(state) {
       state.error = null;
+    },
+    // Met à jour l'utilisateur connecté (profil modifié, mot de passe changé...)
+    setUser(state, { payload }) {
+      state.user = payload;
+      localStorage.setItem("user", JSON.stringify(payload));
     },
   },
   extraReducers: (builder) => {
@@ -74,9 +97,17 @@ const authSlice = createSlice({
       .addCase(register.rejected, (state, action) => {
         state.loading = false;
         state.error = action.payload;
+      })
+      .addCase(refreshMe.fulfilled, (state, { payload }) => {
+        state.user = payload;
+        localStorage.setItem("user", JSON.stringify(payload));
+      })
+      .addCase(refreshMe.rejected, (state, { payload }) => {
+        // Session invalide ou compte désactivé : on déconnecte
+        if (payload === 401 || payload === 403) clearSession(state);
       });
   },
 });
 
-export const { logout, clearError } = authSlice.actions;
+export const { logout, clearError, setUser } = authSlice.actions;
 export default authSlice.reducer;

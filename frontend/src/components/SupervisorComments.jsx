@@ -11,6 +11,9 @@ export default function SupervisorComments({ projectId, canComment = false, myId
   const [sending, setSending] = useState(false);
   const [suggesting, setSuggesting] = useState(false);
   const [error, setError] = useState("");
+  const [editingId, setEditingId] = useState(null);
+  const [editText, setEditText] = useState("");
+  const [saving, setSaving] = useState(false);
   const base = `/projects/${projectId}`;
 
   const load = async () => {
@@ -68,6 +71,33 @@ export default function SupervisorComments({ projectId, canComment = false, myId
     }
   };
 
+  const startEdit = (c) => {
+    setEditingId(c._id);
+    setEditText(c.content);
+    setError("");
+  };
+
+  const cancelEdit = () => {
+    setEditingId(null);
+    setEditText("");
+  };
+
+  const saveEdit = async (c) => {
+    const content = editText.trim();
+    if (!content) return;
+    setSaving(true);
+    setError("");
+    try {
+      const { data } = await api.put(`${base}/comments/${c._id}`, { content });
+      setComments((prev) => prev.map((x) => (x._id === c._id ? data.comment : x)));
+      cancelEdit();
+    } catch (err) {
+      setError(err.response?.data?.message || "Modification impossible");
+    } finally {
+      setSaving(false);
+    }
+  };
+
   return (
     <section className="rounded-3xl bg-white p-6 shadow-sm ring-1 ring-slate-200/70 sm:p-8">
       <h2 className="pd-title mb-4 text-xl font-extrabold text-[#1B1464]">Commentaires de l'encadrant</h2>
@@ -115,24 +145,72 @@ export default function SupervisorComments({ projectId, canComment = false, myId
         </p>
       ) : (
         <ul className="space-y-3">
-          {comments.map((c) => (
-            <li key={c._id} className="rounded-2xl bg-[#F7F6FF] p-4">
-              <div className="mb-1 flex items-center justify-between gap-3">
-                <p className="text-sm font-semibold text-[#1B1464]">
-                  {c.author?.nom} <span className="font-normal text-slate-500">· {formatDate(c.createdAt)}</span>
-                </p>
-                {String(c.author?._id) === String(myId) && (
-                  <button
-                    onClick={() => remove(c)}
-                    className="text-xs font-medium text-red-600 hover:underline"
-                  >
-                    Supprimer
-                  </button>
+          {comments.map((c) => {
+            const mine = String(c.author?._id) === String(myId);
+            const edited = new Date(c.updatedAt) - new Date(c.createdAt) > 1000;
+            return (
+              <li key={c._id} className="rounded-2xl bg-[#F7F6FF] p-4">
+                <div className="mb-1 flex items-center justify-between gap-3">
+                  <p className="text-sm font-semibold text-[#1B1464]">
+                    {c.author?.nom}{" "}
+                    <span className="font-normal text-slate-500">
+                      · {formatDate(c.createdAt)}
+                      {edited && " (modifié)"}
+                    </span>
+                  </p>
+                  {mine && editingId !== c._id && (
+                    <div className="flex gap-3">
+                      <button
+                        type="button"
+                        onClick={() => startEdit(c)}
+                        className="text-xs font-medium text-[#5B3FE0] hover:underline"
+                      >
+                        Modifier
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => remove(c)}
+                        className="text-xs font-medium text-red-600 hover:underline"
+                      >
+                        Supprimer
+                      </button>
+                    </div>
+                  )}
+                </div>
+
+                {editingId === c._id ? (
+                  <div className="space-y-2">
+                    <textarea
+                      value={editText}
+                      onChange={(e) => setEditText(e.target.value)}
+                      maxLength={2000}
+                      rows={4}
+                      className="w-full rounded-xl border border-slate-300 bg-white px-4 py-3 text-sm outline-none focus:border-[#5B3FE0] focus:ring-4 focus:ring-[#5B3FE0]/20"
+                    />
+                    <div className="flex gap-2">
+                      <button
+                        type="button"
+                        onClick={() => saveEdit(c)}
+                        disabled={saving || !editText.trim()}
+                        className="rounded-xl bg-[#1B1464] px-4 py-2 text-sm font-semibold text-white disabled:opacity-60"
+                      >
+                        {saving ? "Enregistrement..." : "Enregistrer"}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={cancelEdit}
+                        className="rounded-xl border border-slate-300 px-4 py-2 text-sm font-semibold text-slate-700"
+                      >
+                        Annuler
+                      </button>
+                    </div>
+                  </div>
+                ) : (
+                  <p className="whitespace-pre-wrap break-words text-sm text-slate-700">{c.content}</p>
                 )}
-              </div>
-              <p className="whitespace-pre-wrap break-words text-sm text-slate-700">{c.content}</p>
-            </li>
-          ))}
+              </li>
+            );
+          })}
         </ul>
       )}
     </section>

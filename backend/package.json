@@ -26,9 +26,13 @@
     "node-cron": "^4.2.0",
     "nodemailer": "^7.0.0",
     "openai": "^5.10.0",
+    "resend": "^6.42.0",
     "socket.io": "^4.8.1"
   },
   "devDependencies": {
     "nodemon": "^3.1.10"
+  },
+  "allowScripts": {
+    "bcrypt@6.0.0": true
   }
 }

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
+import { useSelector } from "react-redux";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import api from "../services/api";
 
@@ -37,12 +38,18 @@ export default function Projects() {
   const [error, setError] = useState("");
   const [open, setOpen] = useState(false);
   const [filter, setFilter] = useState("tous");
+  const [joinError, setJoinError] = useState("");
   const titreRef = useRef(null);
+  const navigate = useNavigate();
+  const me = useSelector((state) => state.auth.user);
+  const isSupervisor = me?.role === "encadrant";
 
-  const { data: projects = [], isLoading } = useQuery({
+  const { data, isLoading } = useQuery({
     queryKey: ["projects"],
-    queryFn: async () => (await api.get("/projects")).data.projects,
+    queryFn: async () => (await api.get("/projects")).data,
   });
+  const projects = data?.projects || [];
+  const disponibles = data?.disponibles || []; // projets que l'encadrant peut rejoindre
 
   const createMutation = useMutation({
     mutationFn: (payload) => api.post("/projects", payload),
@@ -53,6 +60,16 @@ export default function Projects() {
       setOpen(false);
     },
     onError: (err) => setError(err.response?.data?.message || "Erreur"),
+  });
+
+  // Un encadrant rejoint un projet d'étudiants pour le suivre et le commenter
+  const joinMutation = useMutation({
+    mutationFn: (id) => api.post(`/projects/${id}/supervise`),
+    onSuccess: (_, id) => {
+      queryClient.invalidateQueries({ queryKey: ["projects"] });
+      navigate(`/projects/${id}`);
+    },
+    onError: (err) => setJoinError(err.response?.data?.message || "Erreur"),
   });
 
   useEffect(() => {
@@ -135,9 +152,18 @@ export default function Projects() {
       {!isLoading && visibles.length === 0 && (
         <div className="rounded-3xl border-2 border-dashed border-[#5B3FE0]/30 bg-white/60 p-12 text-center">
           <p className="pj-title text-xl font-bold text-[#1B1464]">
-            {projects.length === 0 ? "Aucun projet pour le moment" : "Aucun projet dans cette catégorie"}
+            {projects.length === 0
+              ? isSupervisor
+                ? "Vous n'encadrez aucun projet pour le moment"
+                : "Aucun projet pour le moment"
+              : "Aucun projet dans cette catégorie"}
           </p>
-          {projects.length === 0 && (
+          {projects.length === 0 && isSupervisor && (
+            <p className="mx-auto mt-2 max-w-md text-slate-600">
+              Rejoignez un projet dans la section « Projets à encadrer » ci-dessous, ou attendez l'invitation d'un étudiant.
+            </p>
+          )}
+          {projects.length === 0 && !isSupervisor && (
             <>
               <p className="mx-auto mt-2 max-w-sm text-slate-600">
                 Créez le premier pour répartir les tâches avec votre équipe.
@@ -218,6 +244,64 @@ export default function Projects() {
           );
         })}
       </div>
+
+      {/* Encadrant : projets que l'on peut rejoindre */}
+      {isSupervisor && !isLoading && (
+        <section className="mt-12" aria-labelledby="a-encadrer">
+          <div className="mb-4">
+            <h2 id="a-encadrer" className="pj-title text-2xl font-extrabold text-[#1B1464]">
+              Projets à encadrer
+            </h2>
+            <p className="mt-1 text-slate-600">
+              Projets des étudiants que vous n'encadrez pas encore. Rejoignez-en un pour le suivre et laisser vos commentaires.
+            </p>
+          </div>
+
+          {joinError && (
+            <p role="alert" className="mb-4 rounded-xl bg-red-50 px-4 py-3 text-sm text-red-700">
+              {joinError}
+            </p>
+          )}
+
+          {disponibles.length === 0 ? (
+            <p className="rounded-2xl bg-white p-6 text-center text-slate-500 ring-1 ring-slate-200/70">
+              Aucun autre projet disponible pour le moment.
+            </p>
+          ) : (
+            <ul className="grid gap-4 sm:grid-cols-2">
+              {disponibles.map((p) => (
+                <li
+                  key={p._id}
+                  className="flex flex-col justify-between gap-4 rounded-2xl bg-white p-5 shadow-sm ring-1 ring-slate-200/70"
+                >
+                  <div>
+                    <h3 className="pj-title text-lg font-bold text-[#1B1464]">{p.titre}</h3>
+                    <p className="mt-1 line-clamp-2 text-sm text-slate-600">
+                      {p.description || "Pas de description"}
+                    </p>
+                    <p className="mt-2 text-xs text-slate-500">
+                      Créé par {p.createdBy?.nom || "—"}
+                      {p.dateFin && ` · fin le ${new Date(p.dateFin).toLocaleDateString("fr-FR")}`}
+                    </p>
+                  </div>
+                  <button
+                    onClick={() => {
+                      setJoinError("");
+                      joinMutation.mutate(p._id);
+                    }}
+                    disabled={joinMutation.isPending}
+                    className="self-start rounded-xl bg-[#1B1464] px-4 py-2 text-sm font-semibold text-white transition hover:bg-[#2a1f9a] disabled:opacity-60"
+                  >
+                    {joinMutation.isPending && joinMutation.variables === p._id
+                      ? "Un instant..."
+                      : "Encadrer ce projet"}
+                  </button>
+                </li>
+              ))}
+            </ul>
+          )}
+        </section>
+      )}
 
       {/* Panneau de création */}
       <div className={`fixed inset-0 z-40 ${open ? "" : "pointer-events-none"}`}>

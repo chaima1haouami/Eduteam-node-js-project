@@ -204,7 +204,14 @@ export default function Register() {
                   </label>
                 ))}
               </div>
-            </fieldset>
+                        </fieldset>
+
+            {form.role === "encadrant" && (
+              <p className="rounded-xl bg-amber-50 px-4 py-3 text-sm text-amber-800">
+                Le rôle d'encadrant doit être validé par l'administrateur. En attendant, votre compte aura les
+                droits d'un étudiant.
+              </p>
+            )}
           </div>
 
           <div className="mt-6">

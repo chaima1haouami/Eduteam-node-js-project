@@ -7,6 +7,7 @@ import Project from "../models/Project.js";
 import ProjectMember from "../models/ProjectMember.js";
 import ProjectFile from "../models/ProjectFile.js";
 import User from "../models/User.js";
+import Comment from "../models/Comment.js";
 import { Task } from "../models/Task.js";
 import { sendProjectInviteEmail } from "../services/mailer.js";
 
@@ -36,6 +37,7 @@ export const createProject = async (req, res) => {
 };
 
 // US19 : voir la liste de mes projets
+// Un encadrant reçoit aussi les projets actifs qu'il peut choisir d'encadrer
 export const getMyProjects = async (req, res) => {
   const memberships = await ProjectMember.find({ user: req.user.id }).populate(
     "project"
@@ -43,7 +45,50 @@ export const getMyProjects = async (req, res) => {
   const projects = memberships
     .filter((m) => m.project)
     .map((m) => ({ ...m.project.toObject(), monRole: m.role }));
-  res.json({ projects });
+
+  let disponibles = [];
+  if (req.user.role === "encadrant") {
+    disponibles = await Project.find({
+      _id: { $nin: projects.map((p) => p._id) },
+      statut: "actif",
+    })
+      .populate("createdBy", "nom")
+      .sort({ createdAt: -1 })
+      .limit(100);
+  }
+
+  res.json({ projects, disponibles });
+};
+
+// Un encadrant rejoint un projet pour le suivre et le commenter
+export const joinAsSupervisor = async (req, res) => {
+  if (req.user.role !== "encadrant") {
+    return res.status(403).json({ message: "Réservé aux encadrants" });
+  }
+  if (!mongoose.isValidObjectId(req.params.projectId)) {
+    return res.status(400).json({ message: "Identifiant de projet invalide" });
+  }
+
+  const project = await Project.findById(req.params.projectId);
+  if (!project) return res.status(404).json({ message: "Projet introuvable" });
+  if (project.statut === "archive") {
+    return res.status(400).json({ message: "Ce projet est archivé" });
+  }
+
+  const already = await ProjectMember.findOne({
+    project: project._id,
+    user: req.user.id,
+  });
+  if (already) {
+    return res.status(409).json({ message: "Vous participez déjà à ce projet" });
+  }
+
+  const member = await ProjectMember.create({
+    project: project._id,
+    user: req.user.id,
+    role: "encadrant",
+  });
+  res.status(201).json({ member });
 };
 
 // US08 : consulter un projet avec ses membres
@@ -97,6 +142,7 @@ export const deleteProject = async (req, res) => {
     Task.deleteMany({ project: projectId }),
     ProjectMember.deleteMany({ project: projectId }),
     ProjectFile.deleteMany({ project: projectId }),
+    Comment.deleteMany({ project: projectId }),
   ]);
 
   await project.deleteOne();
